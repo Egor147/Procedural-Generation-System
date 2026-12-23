@@ -392,7 +392,7 @@ MonoBehaviour:
   _profile: {fileID: 11400000, guid: 5f3888fbfd75b804caf9bda9eeafa340, type: 2}
   _testBiome: {fileID: 11400000, guid: d99ae2ef547f69b43b42ca6eac3412b6, type: 2}
   _chunkPrefab: {fileID: 3486686714729366032, guid: 51d6e464d65d3fd4c83f4377c5e7c013, type: 3}
-  _spawnPoint: {fileID: 0}
+  _spawnPoint: {fileID: 1122903947}
   _enableDebugGizmos: 0
 --- !u!4 &1036718088
 Transform:

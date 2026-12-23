@@ -31,24 +31,20 @@ public class PerformanceMonitor : MonoBehaviour
     [SerializeField] private KeyCode _exportKey = KeyCode.F8;
 
     // Ring buffer for samples. Fixed-size array to avoid GC pressure.
-    private readonly PerformanceSample[] _samples;
+    private PerformanceSample[] _samples;
     private int _writeIndex;
     private int _sampleCount;
     private float _lastSampleTime;
 
-    // Event handlers cached to avoid allocations.
+    // Reuse delegates across enable/disable cycles.
     private System.Action<Vector2Int> _onChunkLoaded;
     private System.Action<Vector2Int> _onChunkUnloaded;
 
     public int SampleCount => _sampleCount;
 
-    public PerformanceMonitor()
-    {
-        _samples = new PerformanceSample[_maxSamples > 0 ? _maxSamples : 3600];
-    }
-
     private void Awake()
     {
+        _samples = new PerformanceSample[Mathf.Max(1, _maxSamples)];
         _writeIndex = 0;
         _sampleCount = 0;
         _lastSampleTime = 0f;
@@ -57,39 +53,38 @@ public class PerformanceMonitor : MonoBehaviour
         _onChunkUnloaded = coord => RecordEvent($"Chunk unloaded: {coord}");
     }
 
+    private void OnDisable()
+    {
+        if (_streamManager == null) return;
+        _streamManager.OnChunkLoaded -= _onChunkLoaded;
+        _streamManager.OnChunkUnloaded -= _onChunkUnloaded;
+        _streamManager = null;
+    }
+
     private void Start()
     {
-        if (_streamManager == null)
+        if (_sceneSetup == null)
+            _sceneSetup = FindFirstObjectByType<DemoSceneSetup>();
+    }
+
+    private void Update()
+    {
+        if (_streamManager == null && _sceneSetup != null && _sceneSetup.streamManager != null)
         {
             _streamManager = _sceneSetup.streamManager;
             _streamManager.OnChunkLoaded += _onChunkLoaded;
             _streamManager.OnChunkUnloaded += _onChunkUnloaded;
         }
-    }
 
-    private void OnDisable()
-    {
-        if (_streamManager != null)
+        if (_sampleInterval <= 0f || Time.time - _lastSampleTime >= _sampleInterval)
         {
-            _streamManager.OnChunkLoaded -= _onChunkLoaded;
-            _streamManager.OnChunkUnloaded -= _onChunkUnloaded;
+            _lastSampleTime = Time.time;
+            RecordSample();
         }
-    }
 
-    private void Update()
-    {
-        if (_sampleInterval > 0f && Time.time - _lastSampleTime < _sampleInterval)
-        {
-            return;
-        }
-        _lastSampleTime = Time.time;
-
-        RecordSample();
-
+        // A key press lasts one frame, independently of the sampling interval.
         if (Input.GetKeyDown(_exportKey))
-        {
             ExportToCsv();
-        }
     }
 
     private void RecordSample()
